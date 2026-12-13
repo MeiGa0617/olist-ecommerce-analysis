@@ -1,0 +1,25 @@
+# Raw data & large spreadsheets (never push Kaggle CSVs to GitHub)
+*.csv
+*.xlsx
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Secrets & local environment variables
+.env
+.env.*
+
+# IDE & OS metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local root backup copies (archived under report/, keep locally without cluttering GitHub root)
+/olist_ecommerce_portfolio_data.json
+/olist_ecommerce_portfolio.html
+/olist_ecommerce_portfolio_data_v2.json

@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Olist 巴西电商经营分析与履约诊断 | MUHUIXIN</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #0F141A;
+      --bg-card: #171E26;
+      --bg-card-elevated: #1C2530;
+      --border: #27323F;
+      --border-subtle: #1F2936;
+      --accent-cyan: #38BDF8;
+      --accent-cyan-soft: rgba(56, 189, 248, 0.14);
+      --accent-red: #F43F5E;
+      --accent-red-soft: rgba(244, 63, 94, 0.14);
+      --accent-green: #10B981;
+      --accent-green-soft: rgba(16, 185, 129, 0.14);
+      --accent-amber: #F59E0B;
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background: #070A0E;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+
+    /* 仅屏幕显示的打印控制栏 */
+    .screen-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 24px;
+      background: rgba(15, 20, 26, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .screen-toolbar .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .screen-toolbar .badge {
+      background: var(--accent-cyan-soft);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .screen-toolbar .btn-print {
+      background: var(--accent-cyan);
+      color: #091017;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .screen-toolbar .btn-print:hover {
+      opacity: 0.9;
+    }
+
+    .pages-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      padding: 22px 0 36px;
+    }
+
+    /* 严格 A4 横版画布 297mm × 210mm */
+    .page {
+      width: 297mm;
+      height: 210mm;
+      background: var(--bg-page);
+      padding: 6mm 8.5mm 4.5mm 8.5mm;
+      display: flex;
+      flex-direction: column;
+      gap: 2.6mm;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border);
+    }
+
+    /* 顶部细微工业风装饰光带 */
+    .page::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent-cyan) 0%, #0EA5E9 35%, rgba(56, 189, 248, 0.08) 100%);
+    }
+
+    /* 统一页眉 */
+    .page-header {
+      height: 11.2mm;
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-bottom: 2mm;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+
+    .page-header::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 26mm;
+      height: 2px;
+      background: var(--accent-cyan);
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .header-pill {
+      font-size: 8.5px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      background: var(--accent-cyan-soft);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 1px 6px;
+      border-radius: 3px;
+      letter-spacing: 0.4px;
+    }
+
+    .header-subtitle {
+      font-size: 9.2px;
+      color: var(--text-secondary);
+      line-height: 1.2;
+    }
+
+    .header-meta {
+      font-family: var(--font-mono);
+      font-size: 9.2px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      padding-bottom: 1px;
+    }
+
+    .header-meta .accent {
+      color: var(--accent-cyan);
+    }
+
+    /* 底部口径与数据范围说明条（位于页脚正上方） */
+    .page-bottom-wrap {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+    }
+
+    .metric-scope-bar {
+      background: rgba(23, 30, 38, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      padding: 0.9mm 2.2mm;
+      font-size: 7.2px;
+      line-height: 1.32;
+      color: var(--text-muted);
+    }
+
+    .metric-scope-bar strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin-right: 3px;
+    }
+
+    /* 统一页脚 */
+    .page-footer {
+      height: 4.8mm;
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-top: 1.2mm;
+      border-top: 1px solid var(--border);
+      font-size: 8px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .footer-right {
+      letter-spacing: 0.4px;
+      color: var(--text-secondary);
+    }
+
+    /* 通用卡片样式 */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2.8mm 3.4mm;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 1.8mm;
+      flex-shrink: 0;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .card-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 1.5px;
+      background: var(--accent-cyan);
+      flex-shrink: 0;
+    }
+
+    .card-dot.red { background: var(--accent-red); }
+    .card-dot.green { background: var(--accent-green); }
+
+    .card-title {
+      font-size: 11.2px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+
+    .card-tag {
+      font-size: 8.2px;
+      font-family: var(--font-mono);
+      padding: 1.2px 6px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: rgba(15, 20, 26, 0.65);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .card-tag.cyan {
+      color: var(--accent-cyan);
+      border-color: rgba(56, 189, 248, 0.32);
+      background: var(--accent-cyan-soft);
+    }
+
+    .card-tag.red {
+      color: var(--accent-red);
+      border-color: rgba(244, 63, 94, 0.35);
+      background: var(--accent-red-soft);
+    }
+
+    .card-tag.green {
+      color: var(--accent-green);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--accent-green-soft);
+    }
+
+    .chart-box {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+    }
+
+    /* ==================== PAGE 1 LAYOUT ==================== */
+    .p1-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2.8mm;
+    }
+
+    /* KPI 4列 */
+    .kpi-grid {
+      height: 24mm;
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3mm;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2.4mm 3.4mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--accent-cyan);
+    }
+
+    .kpi-card.green::before { background: var(--accent-green); }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 9.2px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .kpi-badge {
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .kpi-badge.cyan { color: var(--accent-cyan); background: var(--accent-cyan-soft); }
+    .kpi-badge.green { color: var(--accent-green); background: var(--accent-green-soft); }
+
+    .kpi-value {
+      font-size: 19.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+      line-height: 1.1;
+    }
+
+    .kpi-value .unit {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-left: 2px;
+    }
+
+    .kpi-foot {
+      font-size: 8.2px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .kpi-foot strong {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .kpi-foot .hl-mix {
+      color: #CBD5E1;
+      font-family: var(--font-mono);
+      font-size: 8.2px;
+      font-weight: 600;
+    }
+
+    .kpi-foot .pos { color: var(--accent-green); }
+    .kpi-foot .neg { color: var(--accent-red); }
+
+    /* 第1页主体左右双栏 */
+    .p1-main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.22fr 1fr;
+      gap: 3mm;
+    }
+
+    .p1-right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2.8mm;
+      min-height: 0;
+    }
+
+    .p1-cat-card {
+      flex: 1.72;
+      min-height: 0;
+    }
+
+    .p1-audit-card {
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* 2017-11 量价拆解高亮条 */
+    .decomp-banner {
+      flex-shrink: 0;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.13) 0%, rgba(56, 189, 248, 0.06) 100%);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-left: 3px solid var(--accent-green);
+      border-radius: 4px;
+      padding: 1.5mm 2.4mm;
+      margin-bottom: 1.2mm;
+      font-size: 8.5px;
+      line-height: 1.38;
+      color: #E2E8F0;
+    }
+
+    .decomp-banner .decomp-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 7.8px;
+      font-weight: 700;
+      color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.18);
+      padding: 0.5px 5px;
+      border-radius: 2px;
+      margin-right: 5px;
+    }
+
+    .decomp-banner strong {
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+
+    .trend-footer {
+      flex-shrink: 0;
+      margin-top: 1.2mm;
+      padding-top: 1.5mm;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8.2px;
+      color: var(--text-secondary);
+    }
+
+    .trend-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .trend-pill {
+      padding: 1.2px 6px;
+      border-radius: 3px;
+      background: rgba(15, 20, 26, 0.8);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 7.8px;
+      color: var(--text-secondary);
+    }
+
+    .trend-pill b.green { color: var(--accent-green); }
+    .trend-pill b.red { color: var(--accent-red); }
+
+    /* 右上品类前三差异微注 */
+    .cat-insight-bar {
+      flex-shrink: 0;
+      margin-top: 1.2mm;
+      padding: 1.4mm 2.2mm;
+      background: rgba(56, 189, 248, 0.07);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-left: 2.5px solid var(--accent-cyan);
+      border-radius: 3px;
+      font-size: 8px;
+      line-height: 1.38;
+      color: #CBD5E1;
+    }
+
+    .cat-insight-bar strong {
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    /* 多表关联防膨胀校验对比条 */
+    .audit-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 2.2mm;
+      margin-top: 0.4mm;
+    }
+
+    .audit-row {
+      display: flex;
+      flex-direction: column;
+      gap: 1mm;
+    }
+
+    .audit-row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 9px;
+    }
+
+    .audit-row-label {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .audit-row-label .tag-inline {
+      font-size: 7.8px;
+      font-family: var(--font-mono);
+      margin-left: 4px;
+      padding: 0.5px 4px;
+      border-radius: 2px;
+      font-weight: 600;
+    }
+
+    .tag-ok { background: var(--accent-green-soft); color: var(--accent-green); }
+    .tag-err { background: var(--accent-red-soft); color: var(--accent-red); }
+
+    .audit-row-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .audit-row-val.green { color: var(--accent-green); }
+    .audit-row-val.red { color: var(--accent-red); }
+
+    .audit-track {
+      height: 10px;
+      width: 100%;
+      background: #0F141A;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .audit-fill-base {
+      height: 100%;
+      background: linear-gradient(90deg, #059669, #10B981);
+    }
+
+    .audit-fill-ghost {
+      height: 100%;
+      background: #2C3A4B;
+    }
+
+    .audit-fill-inflated {
+      height: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        #F43F5E,
+        #F43F5E 4px,
+        #BE123C 4px,
+        #BE123C 8px
+      );
+      border-left: 1.5px solid #FFE4E6;
+    }
+
+    .audit-cause {
+      margin-top: auto;
+      padding: 1.6mm 2.4mm;
+      background: rgba(244, 63, 94, 0.08);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      border-left: 3px solid var(--accent-red);
+      border-radius: 4px;
+      font-size: 8.2px;
+      line-height: 1.4;
+      color: #CBD5E1;
+    }
+
+    .audit-cause strong {
+      color: #FDA4AF;
+    }
+
+    /* ==================== PAGE 2 LAYOUT ==================== */
+    .p2-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3mm;
+    }
+
+    .p2-top {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 3mm;
+    }
+
+    .p2-right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3mm;
+      min-height: 0;
+    }
+
+    /* 样本覆盖率副标题条 */
+    .sample-scope-line {
+      flex-shrink: 0;
+      font-size: 8.2px;
+      color: var(--text-secondary);
+      margin-top: -1mm;
+      margin-bottom: 1.6mm;
+      padding-left: 12px;
+      font-family: var(--font-sans);
+    }
+
+    .sample-scope-line strong {
+      color: var(--accent-cyan);
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    /* 帕累托结论警示横幅 */
+    .pareto-banner {
+      flex-shrink: 0;
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.16) 0%, rgba(244, 63, 94, 0.04) 100%);
+      border: 1px solid rgba(244, 63, 94, 0.32);
+      border-left: 3.5px solid var(--accent-red);
+      border-radius: 4px;
+      padding: 1.8mm 2.6mm;
+      margin-bottom: 1.2mm;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pareto-text {
+      font-size: 9.5px;
+      color: #FFE4E6;
+      line-height: 1.35;
+      font-weight: 500;
+    }
+
+    .pareto-text strong {
+      color: #FFFFFF;
+      font-weight: 800;
+    }
+
+    .pareto-text .hl-red {
+      color: #FB7185;
+      font-weight: 800;
+      font-family: var(--font-mono);
+    }
+
+    .pareto-badge {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--accent-red);
+      background: rgba(15, 20, 26, 0.85);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    /* 延迟档位底部数据条 */
+    .delay-strip {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2mm;
+      margin-top: 1mm;
+      padding-top: 1.5mm;
+      border-top: 1px dashed var(--border);
+    }
+
+    .delay-cell {
+      background: rgba(15, 20, 26, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 1.3mm 1.8mm;
+      text-align: center;
+    }
+
+    .delay-cell-name {
+      font-size: 7.8px;
+      color: var(--text-muted);
+      margin-bottom: 1px;
+    }
+
+    .delay-cell-orders {
+      font-family: var(--font-mono);
+      font-size: 8.8px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .delay-cell-share {
+      font-family: var(--font-mono);
+      font-size: 7.8px;
+      color: var(--accent-cyan);
+    }
+
+    .delay-cell.danger {
+      border-color: rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.07);
+    }
+
+    .delay-cell.danger .delay-cell-share {
+      color: var(--accent-red);
+    }
+
+    /* 右上复购诊断卡片 */
+    .repurchase-card {
+      height: 40mm;
+      flex-shrink: 0;
+    }
+
+    .repurchase-content {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 31mm 1fr;
+      gap: 2.8mm;
+      align-items: center;
+    }
+
+    .repurchase-chart {
+      width: 31mm;
+      height: 27mm;
+    }
+
+    .repurchase-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 1.6mm;
+      min-width: 0;
+    }
+
+    .stat-pair-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2mm;
+    }
+
+    .mini-stat {
+      background: #0F141A;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.4mm 2.2mm;
+    }
+
+    .mini-stat-label {
+      font-size: 8px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .mini-stat-val {
+      font-family: var(--font-mono);
+      font-size: 10.8px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin-top: 1px;
+    }
+
+    .mini-stat-val span {
+      font-size: 8.2px;
+      font-weight: 600;
+      margin-left: 3px;
+    }
+
+    .pitfall-note {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-left: 2.5px solid var(--accent-cyan);
+      border-radius: 3px;
+      padding: 1.4mm 2mm;
+      font-size: 8px;
+      line-height: 1.38;
+      color: #CBD5E1;
+    }
+
+    .pitfall-note code {
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      font-size: 7.8px;
+    }
+
+    /* 右下 SQL 精简代码展示卡片（16行清爽呼吸感） */
+    .sql-card {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sql-box {
+      flex: 1;
+      min-height: 0;
+      background: #0B1016;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2.2mm 2.8mm 5.5mm 2.8mm;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 8.2px;
+      line-height: 1.4;
+      color: #E2E8F0;
+      white-space: pre;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+    }
+
+    .sql-line {
+      display: flex;
+      gap: 8px;
+    }
+
+    .sql-ln {
+      width: 15px;
+      text-align: right;
+      color: #475569;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .sql-code {
+      white-space: pre;
+    }
+
+    .sql-corner-note {
+      position: absolute;
+      right: 8px;
+      bottom: 6px;
+      font-family: var(--font-sans);
+      font-size: 7.8px;
+      color: var(--text-muted);
+      background: rgba(15, 20, 26, 0.9);
+      border: 1px solid var(--border);
+      padding: 1.5px 7px;
+      border-radius: 3px;
+    }
+
+    .tok-kw { color: #38BDF8; font-weight: 700; }
+    .tok-fn { color: #C084FC; font-weight: 600; }
+    .tok-str { color: #10B981; }
+    .tok-num { color: #F59E0B; }
+    .tok-cmt { color: #64748B; font-style: italic; }
+
+    /* 底部通栏：业务洞察与落地建议（充裕呼吸感） */
+    .p2-bottom {
+      height: 43.5mm;
+      flex-shrink: 0;
+    }
+
+    .actions-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3mm;
+    }
+
+    .action-item {
+      background: #0F141A;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2.4mm 3mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .action-item.act-red { border-top: 2px solid var(--accent-red); }
+    .action-item.act-cyan { border-top: 2px solid var(--accent-cyan); }
+    .action-item.act-green { border-top: 2px solid var(--accent-green); }
+
+    .action-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 1.2mm;
+    }
+
+    .action-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .action-idx {
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .act-red .action-idx { color: var(--accent-red); background: var(--accent-red-soft); }
+    .act-cyan .action-idx { color: var(--accent-cyan); background: var(--accent-cyan-soft); }
+    .act-green .action-idx { color: var(--accent-green); background: var(--accent-green-soft); }
+
+    .action-finding {
+      font-size: 8.3px;
+      line-height: 1.42;
+      color: var(--text-secondary);
+      margin-bottom: 1.4mm;
+    }
+
+    .action-step {
+      font-size: 8.4px;
+      line-height: 1.42;
+      color: var(--text-primary);
+      background: rgba(23, 30, 38, 0.9);
+      border-left: 2px solid var(--accent-cyan);
+      padding: 1.3mm 2mm;
+      border-radius: 0 3px 3px 0;
+    }
+
+    .act-red .action-step { border-left-color: var(--accent-red); }
+    .act-cyan .action-step { border-left-color: var(--accent-cyan); }
+    .act-green .action-step { border-left-color: var(--accent-green); }
+
+    .action-step b {
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    .act-red .action-step b { color: #FB7185; }
+    .act-green .action-step b { color: #34D399; }
+
+    /* ==================== PRINT STYLES ==================== */
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 297mm;
+        height: auto;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: var(--bg-page) !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .screen-toolbar {
+        display: none !important;
+      }
+
+      .pages-wrapper {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 0 !important;
+      }
+
+      .page {
+        width: 297mm !important;
+        height: 210mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        page-break-after: always;
+        break-after: page;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+
+      .page:last-of-type {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 屏幕预览打印栏（打印时自动隐藏） -->
+  <div class="screen-toolbar">
+    <div class="toolbar-left">
+      <span class="badge">A4 LANDSCAPE · 297mm × 210mm · 2 PAGES · v2.0</span>
+      <span>打印导出 PDF 建议：目标打印机选「另存为 PDF」· 布局「横向」· 边距「无」· 勾选「背景图形」</span>
+    </div>
+    <button class="btn-print" onclick="window.print()">导出 2 页 PDF / 打印</button>
+  </div>
+
+  <div class="pages-wrapper">
+
+    <!-- ==================== PAGE 01 ==================== -->
+    <section class="page" id="page-1">
+      <header class="page-header">
+        <div class="header-left">
+          <div class="header-title-row">
+            <h1 class="header-title" id="p1-title"></h1>
+            <span class="header-pill">GROWTH &amp; STRUCTURE</span>
+          </div>
+          <div class="header-subtitle" id="p1-subtitle"></div>
+        </div>
+        <div class="header-meta">
+          AUTHOR: <span class="accent" id="p1-author"></span> | OLIST E-COMMERCE ANALYTICS | <span class="accent">PAGE 01/02</span>
+        </div>
+      </header>
+
+      <main class="p1-body">
+        <!-- 顶部 KPI 4 张卡片 -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">已送达订单量</span>
+              <span class="kpi-badge cyan" id="kpi-delivered-rate"></span>
+            </div>
+            <div class="kpi-value" id="kpi-delivered-orders"></div>
+            <div class="kpi-foot">
+              <span>全量订单口径</span>
+              <strong id="kpi-total-orders"></strong>
+            </div>
+          </div>
+
+          <div class="kpi-card green">
+            <div class="kpi-top">
+              <span class="kpi-label">已送达支付总额</span>
+              <span class="kpi-badge green">payments 流水口径</span>
+            </div>
+            <div class="kpi-value" id="kpi-payment-total"></div>
+            <div class="kpi-foot">
+              <span>精确金额 (BRL)</span>
+              <strong id="kpi-payment-exact"></strong>
+            </div>
+          </div>
+
+          <div class="kpi-card green">
+            <div class="kpi-top">
+              <span class="kpi-label">2017-11 峰值 GMV</span>
+              <span class="kpi-badge green" id="kpi-peak-mom"></span>
+            </div>
+            <div class="kpi-value" id="kpi-peak-gmv"></div>
+            <div class="kpi-foot">
+              <span>量价拆解</span>
+              <span class="hl-mix" id="kpi-peak-decomp"></span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Top 10 品类订单 GMV 占比</span>
+              <span class="kpi-badge cyan">price+freight 口径</span>
+            </div>
+            <div class="kpi-value" id="kpi-top10-share"></div>
+            <div class="kpi-foot">
+              <span>Top 10 合计订单 GMV</span>
+              <strong id="kpi-top10-total"></strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- 主体左右两栏 -->
+        <div class="p1-main">
+          <!-- 左侧主图：月度 GMV + 环比增速双轴图 -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-dot"></span>
+                <span class="card-title">月度订单 GMV 趋势与环比增速（2017-01 至 2018-07）</span>
+              </div>
+              <span class="card-tag cyan">双轴组合图 · LAG() 窗口函数</span>
+            </div>
+
+            <!-- 2017-11 量价拆解高亮结论条 -->
+            <div class="decomp-banner" id="nov-decomp-banner"></div>
+
+            <div id="chart-monthly-gmv" class="chart-box"></div>
+
+            <div class="trend-footer">
+              <span id="trend-scope-note"></span>
+              <div class="trend-pills">
+                <span class="trend-pill">峰值环比 <b class="green" id="pill-bf"></b></span>
+                <span class="trend-pill">次月回落 <b class="red" id="pill-dec"></b></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧上下两卡 -->
+          <div class="p1-right-col">
+            <!-- 右上主图：Top 10 品类横向条形图 -->
+            <div class="card p1-cat-card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-dot"></span>
+                  <span class="card-title">Top 10 核心品类订单 GMV 与占比结构</span>
+                </div>
+                <span class="card-tag cyan" id="cat-top10-tag"></span>
+              </div>
+              <div id="chart-top10-cat" class="chart-box"></div>
+              <div class="cat-insight-bar" id="cat-insight-bar"></div>
+            </div>
+
+            <!-- 右下专题卡片：多表 JOIN 金额膨胀审计 -->
+            <div class="card p1-audit-card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-dot red"></span>
+                  <span class="card-title">多表 JOIN 金额膨胀审计（数仓防坑实证）</span>
+                </div>
+                <span class="card-tag red" id="audit-rate-tag"></span>
+              </div>
+              <div class="audit-bars">
+                <div class="audit-row">
+                  <div class="audit-row-head">
+                    <span class="audit-row-label">
+                      两表正确关联（订单聚合口径）
+                      <span class="tag-inline tag-ok">基准 100%</span>
+                    </span>
+                    <span class="audit-row-val green" id="audit-val-two"></span>
+                  </div>
+                  <div class="audit-track">
+                    <div class="audit-fill-base" id="audit-bar-two"></div>
+                  </div>
+                </div>
+
+                <div class="audit-row">
+                  <div class="audit-row-head">
+                    <span class="audit-row-label">
+                      三表直接 JOIN（笛卡尔积裂变）
+                      <span class="tag-inline tag-err" id="audit-diff-badge"></span>
+                    </span>
+                    <span class="audit-row-val red" id="audit-val-three"></span>
+                  </div>
+                  <div class="audit-track">
+                    <div class="audit-fill-ghost" id="audit-bar-three-base"></div>
+                    <div class="audit-fill-inflated" id="audit-bar-three-extra"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="audit-cause">
+                <strong>根因诊断：</strong><span id="audit-root-cause"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- 底部口径说明条 + 统一页脚 -->
+      <div class="page-bottom-wrap">
+        <div class="metric-scope-bar" id="p1-metric-scope"></div>
+        <footer class="page-footer">
+          <span id="p1-footer-left"></span>
+          <span class="footer-right">AUTHOR: MUHUIXIN | OLIST E-COMMERCE ANALYTICS | PAGE 01/02</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 02 ==================== -->
+    <section class="page" id="page-2">
+      <header class="page-header">
+        <div class="header-left">
+          <div class="header-title-row">
+            <h1 class="header-title" id="p2-title"></h1>
+            <span class="header-pill">FULFILLMENT &amp; RETENTION</span>
+          </div>
+          <div class="header-subtitle" id="p2-subtitle"></div>
+        </div>
+        <div class="header-meta">
+          AUTHOR: <span class="accent" id="p2-author"></span> | OLIST E-COMMERCE ANALYTICS | <span class="accent">PAGE 02/02</span>
+        </div>
+      </header>
+
+      <main class="p2-body">
+        <!-- 上主体区：左核心图 + 右诊断与精简 SQL -->
+        <div class="p2-top">
+          <!-- 左侧核心主图：履约超期与评价归因 -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="card-dot red"></span>
+                <span class="card-title">履约超期分档与评价归因</span>
+              </div>
+              <span class="card-tag red">帕累托归因 · 双轴图</span>
+            </div>
+
+            <!-- 样本覆盖率标注 -->
+            <div class="sample-scope-line" id="sample-scope-line"></div>
+
+            <!-- 帕累托结论横幅 -->
+            <div class="pareto-banner">
+              <div class="pareto-text" id="pareto-headline"></div>
+              <div class="pareto-badge" id="pareto-multiplier"></div>
+            </div>
+
+            <div id="chart-delay-review" class="chart-box"></div>
+
+            <!-- 4 档位订单量/占比汇总条 -->
+            <div class="delay-strip" id="delay-strip"></div>
+          </div>
+
+          <!-- 右侧上下两卡 -->
+          <div class="p2-right-col">
+            <!-- 右上诊断卡片：用户复购诊断 -->
+            <div class="card repurchase-card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-dot green"></span>
+                  <span class="card-title">用户复购诊断（全周期静态口径）</span>
+                </div>
+                <span class="card-tag green" id="repurchase-total-tag"></span>
+              </div>
+              <div class="repurchase-content">
+                <div id="chart-repurchase" class="repurchase-chart"></div>
+                <div class="repurchase-stats">
+                  <div class="stat-pair-grid">
+                    <div class="mini-stat">
+                      <div class="mini-stat-label">
+                        <span class="mini-dot" style="background: var(--accent-green);"></span>
+                        复购用户 (≥2单)
+                      </div>
+                      <div class="mini-stat-val" id="rep-users-val"></div>
+                    </div>
+                    <div class="mini-stat">
+                      <div class="mini-stat-label">
+                        <span class="mini-dot" style="background: #475569;"></span>
+                        首单用户 (仅1单)
+                      </div>
+                      <div class="mini-stat-val" id="one-users-val"></div>
+                    </div>
+                  </div>
+                  <div class="pitfall-note" id="repurchase-pitfall"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 右下代码展示卡片：精简核心 SQL（16 行，清晰呼吸感） -->
+            <div class="card sql-card">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <span class="card-dot"></span>
+                  <span class="card-title">Core SQL · 评论粒度压平与 LEFT JOIN 聚合</span>
+                </div>
+                <span class="card-tag cyan">Q8_delay_vs_reviews_left_join</span>
+              </div>
+              <div class="sql-box" id="sql-code-container"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部通栏：业务洞察与落地建议（3 列严谨版） -->
+        <div class="card p2-bottom">
+          <div class="card-header" style="margin-bottom: 1.8mm;">
+            <div class="card-title-group">
+              <span class="card-dot green"></span>
+              <span class="card-title">业务洞察与可执行建议（含待验证实验方向）</span>
+            </div>
+            <span class="card-tag green">DATA-DRIVEN ACTION PLAN</span>
+          </div>
+          <div class="actions-grid" id="actions-grid"></div>
+        </div>
+      </main>
+
+      <!-- 底部口径说明条 + 统一页脚 -->
+      <div class="page-bottom-wrap">
+        <div class="metric-scope-bar" id="p2-metric-scope"></div>
+        <footer class="page-footer">
+          <span id="p2-footer-left"></span>
+          <span class="footer-right">AUTHOR: MUHUIXIN | OLIST E-COMMERCE ANALYTICS | PAGE 02/02</span>
+        </footer>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // 100% 源自 olist_ecommerce_portfolio_data_v2.json，零编造
+    const PORTFOLIO_DATA = {
+      "meta": {
+        "project_title": "Olist 巴西电商经营分析与履约诊断",
+        "subtitle": "基于 MySQL 8.0 的十万级多表交易数据分析、用户复购与物流超期归因",
+        "author": "MUHUIXIN",
+        "version": "v2.0 (口径审阅修正版)",
+        "generated_at": "2026-12-12 14:26:00 (UTC+8 北京时间)",
+        "dataset": {
+          "name": "Brazilian E-Commerce Public Dataset by Olist (Kaggle 公开数据集)",
+          "tables_imported": 8,
+          "core_rows": { "orders": 99441, "order_items": 112650, "payments": 103886 },
+          "encoding_note": "MySQL 8.0 utf8mb4_unicode_ci（解决评论表 Emoji 四字节编码入库问题）"
+        },
+        "metric_definitions": {
+          "delivered_scope": "核心经营与履约分析均基于 order_status = 'delivered' 的已送达订单（96,478 单，占总订单 97.02%）",
+          "order_gmv": "订单 GMV = SUM(order_items.price + order_items.freight_value)，含商品售价与运费；品类占比分子分母均严格采用此同一口径",
+          "payment_total": "支付总额 = SUM(payments.payment_value)，为支付流水口径，与订单 GMV 区分列示",
+          "delay_days": "预计送达日期偏差（超期天数）= DATEDIFF(实际送达日期, 预计送达日期)，非物流总运输时长",
+          "review_metrics": "平均评分为「订单等权平均分」；一星指标为「一星评价订单率」（订单存在至少一条 1 星评价即计为 1 星订单）",
+          "repurchase_window_note": "全周期静态复购率基于 customers.customer_unique_id 统计，受数据集截止时间观察窗口限制（后期首购用户复购观察期更短）"
+        },
+        "tech_stack": [
+          "MySQL 8.0 (分层 CTE / 窗口函数 / 条件聚合)",
+          "Python (Pandas / SQLAlchemy)",
+          "DataGrip",
+          "ECharts"
+        ]
+      },
+      "kpi_summary": {
+        "total_orders": 99441,
+        "delivered_orders": 96478,
+        "delivered_rate_pct": 97.02,
+        "delivered_payment_total_brl": 15422461.77,
+        "top10_category_gmv_brl": 9619616.08,
+        "top10_category_gmv_share_pct": 62.4,
+        "peak_2017_11_gmv": 1153364.2,
+        "peak_2017_11_gmv_mom_pct": 53.55,
+        "peak_2017_11_orders_mom_pct": 62.77,
+        "peak_2017_11_aov_mom_pct": -5.66,
+        "unique_customers_delivered": 93358,
+        "repurchase_customers": 2801,
+        "repurchase_rate_pct": 3.0,
+        "evaluated_delivered_orders": 95824,
+        "review_coverage_rate_pct": 99.32,
+        "delayed_orders_share_pct": 6.66,
+        "delayed_orders_1star_contribution_pct": 36.6,
+        "severe_delay_1star_order_rate_pct": 69.87,
+        "ontime_1star_order_rate_pct": 6.65,
+        "severe_vs_ontime_1star_multiplier": 10.5
+      },
+      "page_1_growth_and_structure": {
+        "monthly_gmv_trend": {
+          "scope_note": "已送达订单（2017-01 至 2018-07 完整月度，口径：price + freight_value）",
+          "nov_2017_decomposition": {
+            "oct_orders": 4478,
+            "nov_orders": 7289,
+            "orders_mom_pct": 62.77,
+            "oct_aov": 167.73,
+            "nov_aov": 158.23,
+            "aov_mom_pct": -5.66,
+            "conclusion": "2017-11 订单量环比激增 +62.77%，而客单价微降 -5.66%（R$167.73 → R$158.23），证实峰值系典型「以价换量 / 促销拉单」驱动（可能与黑五节点相关）。"
+          },
+          "records": [
+            { "month": "2017-01", "orders": 750, "gmv": 127482.37, "prev_gmv": null, "mom_pct": null, "aov": 169.98 },
+            { "month": "2017-02", "orders": 1653, "gmv": 271239.32, "prev_gmv": 127482.37, "mom_pct": 112.77, "aov": 164.09 },
+            { "month": "2017-03", "orders": 2546, "gmv": 414330.95, "prev_gmv": 271239.32, "mom_pct": 52.75, "aov": 162.74 },
+            { "month": "2017-04", "orders": 2303, "gmv": 390812.4, "prev_gmv": 414330.95, "mom_pct": -5.68, "aov": 169.7 },
+            { "month": "2017-05", "orders": 3546, "gmv": 566851.4, "prev_gmv": 390812.4, "mom_pct": 45.04, "aov": 159.86 },
+            { "month": "2017-06", "orders": 3135, "gmv": 490050.37, "prev_gmv": 566851.4, "mom_pct": -13.55, "aov": 156.32 },
+            { "month": "2017-07", "orders": 3872, "gmv": 566299.08, "prev_gmv": 490050.37, "mom_pct": 15.56, "aov": 146.25 },
+            { "month": "2017-08", "orders": 4193, "gmv": 645832.36, "prev_gmv": 566299.08, "mom_pct": 14.04, "aov": 154.03 },
+            { "month": "2017-09", "orders": 4150, "gmv": 701077.49, "prev_gmv": 645832.36, "mom_pct": 8.55, "aov": 168.93 },
+            { "month": "2017-10", "orders": 4478, "gmv": 751117.01, "prev_gmv": 701077.49, "mom_pct": 7.14, "aov": 167.73 },
+            { "month": "2017-11", "orders": 7289, "gmv": 1153364.2, "prev_gmv": 751117.01, "mom_pct": 53.55, "aov": 158.23 },
+            { "month": "2017-12", "orders": 5513, "gmv": 843078.29, "prev_gmv": 1153364.2, "mom_pct": -26.9, "aov": 152.93 },
+            { "month": "2018-01", "orders": 7069, "gmv": 1077887.46, "prev_gmv": 843078.29, "mom_pct": 27.85, "aov": 152.48 },
+            { "month": "2018-02", "orders": 6555, "gmv": 966168.41, "prev_gmv": 1077887.46, "mom_pct": -10.36, "aov": 147.39 },
+            { "month": "2018-03", "orders": 7003, "gmv": 1120598.24, "prev_gmv": 966168.41, "mom_pct": 15.98, "aov": 160.02 },
+            { "month": "2018-04", "orders": 6798, "gmv": 1132878.93, "prev_gmv": 1120598.24, "mom_pct": 1.1, "aov": 166.65 },
+            { "month": "2018-05", "orders": 6749, "gmv": 1128774.52, "prev_gmv": 1132878.93, "mom_pct": -0.36, "aov": 167.25 },
+            { "month": "2018-06", "orders": 6099, "gmv": 1011978.29, "prev_gmv": 1128774.52, "mom_pct": -10.35, "aov": 165.93 },
+            { "month": "2018-07", "orders": 6159, "gmv": 1027807.28, "prev_gmv": 1011978.29, "mom_pct": 1.56, "aov": 166.88 }
+          ]
+        },
+        "top10_categories": [
+          { "rank": 1, "category": "health_beauty", "category_cn": "美妆个护", "orders": 8647, "items": 9465, "gmv": 1412089.53, "share_pct": 9.16, "aov": 163.3, "unit_price": 149.19, "items_per_order": 1.09 },
+          { "rank": 2, "category": "watches_gifts", "category_cn": "手表礼品", "orders": 5495, "items": 5859, "gmv": 1264333.12, "share_pct": 8.2, "aov": 230.09, "unit_price": 215.79, "items_per_order": 1.07 },
+          { "rank": 3, "category": "bed_bath_table", "category_cn": "家纺日用", "orders": 9272, "items": 10953, "gmv": 1225209.26, "share_pct": 7.95, "aov": 132.14, "unit_price": 111.86, "items_per_order": 1.18 },
+          { "rank": 4, "category": "sports_leisure", "category_cn": "运动休闲", "orders": 7530, "items": 8431, "gmv": 1118256.91, "share_pct": 7.25, "aov": 148.51, "unit_price": 132.64, "items_per_order": 1.12 },
+          { "rank": 5, "category": "computers_accessories", "category_cn": "电脑配件", "orders": 6530, "items": 7644, "gmv": 1032723.77, "share_pct": 6.7, "aov": 158.15, "unit_price": 135.1, "items_per_order": 1.17 },
+          { "rank": 6, "category": "furniture_decor", "category_cn": "家具装饰", "orders": 6307, "items": 8160, "gmv": 880329.92, "share_pct": 5.71, "aov": 139.58, "unit_price": 107.88, "items_per_order": 1.29 },
+          { "rank": 7, "category": "housewares", "category_cn": "家居用品", "orders": 5743, "items": 6795, "gmv": 758392.25, "share_pct": 4.92, "aov": 132.06, "unit_price": 111.61, "items_per_order": 1.18 },
+          { "rank": 8, "category": "cool_stuff", "category_cn": "潮流好物", "orders": 3559, "items": 3718, "gmv": 691680.89, "share_pct": 4.49, "aov": 194.35, "unit_price": 186.04, "items_per_order": 1.04 },
+          { "rank": 9, "category": "auto", "category_cn": "汽车用品", "orders": 3810, "items": 4140, "gmv": 669454.75, "share_pct": 4.34, "aov": 175.71, "unit_price": 161.7, "items_per_order": 1.09 },
+          { "rank": 10, "category": "garden_tools", "category_cn": "园艺工具", "orders": 3448, "items": 4268, "gmv": 567145.68, "share_pct": 3.68, "aov": 164.49, "unit_price": 132.88, "items_per_order": 1.24 }
+        ],
+        "category_structure_insight": "需求规模与销售额存在显著分化：家纺日用订单量居首（9,272 单、每单 1.18 件、客单价 R$132.14）属走量凑单型；美妆个护凭较高客单价（R$163.30）居 GMV 第一（9.16%）；手表礼品仅 5,495 单却以 R$230.09 高客单价冲至 GMV 第二。",
+        "join_inflation_audit": {
+          "two_table_payment_total": 15422461.77,
+          "three_table_payment_total": 19776160.44,
+          "three_table_gmv_inflated": 16114019.06,
+          "payment_inflation_amount": 4353698.67,
+          "payment_inflation_rate_pct": 28.23,
+          "root_cause": "orders→order_items 与 orders→payments 均为一对多关系，三表直接 JOIN 引发笛卡尔积行裂变，导致支付总额虚增 435.37 万（+28.23%）；规范解法为按订单粒度先预聚合再关联。"
+        }
+      },
+      "page_2_retention_and_fulfillment": {
+        "repurchase_metrics": {
+          "unique_customers": 93358,
+          "repurchase_customers": 2801,
+          "one_time_customers": 90557,
+          "repurchase_rate_pct": 3.0,
+          "metric_pitfall_note": "orders.customer_id 为单次下单映射 ID，必须关联 customers.customer_unique_id 还原真实用户；受数据时间边界截断影响，该值为全周期静态复购率（后续可扩展 30/60/90 天 Cohort 留存验证）。"
+        },
+        "delivery_delay_audit": {
+          "delivered_total_orders": 96478,
+          "evaluated_orders": 95824,
+          "excluded_orders_no_review_or_date": 654,
+          "review_coverage_rate_pct": 99.32,
+          "sample_scope_note": "样本为有评价且有实际送达日期的已送达订单（95,824 单，覆盖率 99.32%，排除无评价/缺日期样本 654 单）；平均分为订单等权平均，一星率为一星评价订单率。",
+          "buckets": [
+            { "bucket": "准时/提前", "full_bucket": "准时/提前 (<=0天)", "orders": 89443, "order_share_pct": 93.34, "avg_order_score": 4.29, "one_star_order_rate_pct": 6.65 },
+            { "bucket": "轻度超期(1-3天)", "full_bucket": "轻度超期 (1-3天)", "orders": 1852, "order_share_pct": 1.93, "avg_order_score": 3.29, "one_star_order_rate_pct": 25.16 },
+            { "bucket": "中度超期(4-7天)", "full_bucket": "中度超期 (4-7天)", "orders": 1748, "order_share_pct": 1.82, "avg_order_score": 2.11, "one_star_order_rate_pct": 58.58 },
+            { "bucket": "重度超期(>7天)", "full_bucket": "重度超期 (>7天)", "orders": 2781, "order_share_pct": 2.9, "avg_order_score": 1.7, "one_star_order_rate_pct": 69.87 }
+          ]
+        },
+        "insights_and_actions": [
+          {
+            "title": "履约帕累托效应：6.66% 超期订单制造 36.6% 的一星评价订单",
+            "finding": "重度超期（>7天）一星评价订单率达 69.87%，为准时订单（6.65%）的 10.5 倍；超期超过 3 天后订单等权均分断崖下跌（3.29 → 2.11）。",
+            "action": "建立「预计送达超期 >3 天」自动预警线，针对高超期物流线路与商家分级考核，并在超期前主动触发安抚或赔付干预。"
+          },
+          {
+            "title": "量价拆解与品类分层：促销拉单明显，品类呈走量/高客单双极",
+            "finding": "2017-11 峰值由单量暴涨 +62.77% 驱动（客单价 -5.66%）；Top 10 品类贡献 62.40% 订单 GMV，美妆（高单价）、家纺（高单量多件）、手表（高客单）分工清晰。",
+            "action": "针对家纺类推满减凑单包，针对美妆与手表类强化高毛利爆款矩阵与客单价维护。"
+          },
+          {
+            "title": "静态复购率 3.00%：待验证高频类目留存提升空间",
+            "finding": "已送达 93,358 名真实用户中仅 2,801 人复购（受观察窗口截断影响，实际远期复购略高但仍偏一次性交易）。",
+            "action": "作为待验证的 A/B 实验与 Cohort 追踪方向：建议以美妆个护等潜在高频类目为实验组，验证首单后 30–60 天复购券触达效果，并按首购月追踪留存。"
+          }
+        ]
+      }
+    };
+
+    const fmtInt = (n) => Number(n).toLocaleString('en-US');
+    const fmtWan = (n) => (Number(n) / 10000).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtFixed = (n, d = 2) => Number(n).toFixed(d);
+
+    function hydrateStaticText() {
+      const { meta, kpi_summary: kpi, page_1_growth_and_structure: p1, page_2_retention_and_fulfillment: p2 } = PORTFOLIO_DATA;
+      const defs = meta.metric_definitions;
+
+      // 页眉与页脚
+      document.getElementById('p1-title').textContent = meta.project_title;
+      document.getElementById('p1-subtitle').textContent = meta.subtitle;
+      document.getElementById('p1-author').textContent = meta.author;
+      document.getElementById('p2-title').textContent = meta.project_title;
+      document.getElementById('p2-subtitle').textContent = meta.subtitle;
+      document.getElementById('p2-author').textContent = meta.author;
+
+      // 底部口径与数据范围说明条（直接读取 meta.metric_definitions，完整展示不截断）
+      document.getElementById('p1-metric-scope').innerHTML =
+        `<strong>口径与数据范围：</strong>来源 ${meta.dataset.name} ｜ ${defs.delivered_scope} ｜ 订单 GMV = SUM(price + freight_value)，支付总额 = SUM(payments.payment_value)，两口径严格区分列示。`;
+      document.getElementById('p2-metric-scope').innerHTML =
+        `<strong>口径与数据范围：</strong>${defs.delay_days} ｜ ${defs.review_metrics} ｜ ${defs.repurchase_window_note}`;
+
+      const footerLeft = `Dataset: Kaggle Olist (${meta.dataset.tables_imported} Tables · ${fmtInt(meta.dataset.core_rows.orders)} Orders)  |  Stack: ${meta.tech_stack.join(' · ')}`;
+      document.getElementById('p1-footer-left').textContent = footerLeft;
+      document.getElementById('p2-footer-left').textContent = `Version: ${meta.version}  |  Generated: ${meta.generated_at}  |  Encoding: ${meta.dataset.encoding_note}`;
+
+      // Page 1 KPIs
+      document.getElementById('kpi-delivered-rate').textContent = `占总单 ${fmtFixed(kpi.delivered_rate_pct)}%`;
+      document.getElementById('kpi-delivered-orders').innerHTML = `${fmtInt(kpi.delivered_orders)}<span class="unit">单</span>`;
+      document.getElementById('kpi-total-orders').textContent = `总计 ${fmtInt(kpi.total_orders)} 单`;
+
+      document.getElementById('kpi-payment-total').innerHTML = `R$ ${fmtWan(kpi.delivered_payment_total_brl)}<span class="unit">万</span>`;
+      document.getElementById('kpi-payment-exact').textContent = `R$ ${Number(kpi.delivered_payment_total_brl).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+
+      document.getElementById('kpi-peak-mom').textContent = `GMV +${fmtFixed(kpi.peak_2017_11_gmv_mom_pct)}%`;
+      document.getElementById('kpi-peak-gmv').innerHTML = `R$ ${fmtWan(kpi.peak_2017_11_gmv)}<span class="unit">万</span>`;
+      document.getElementById('kpi-peak-decomp').innerHTML =
+        `单量 <span class="pos">+${fmtFixed(kpi.peak_2017_11_orders_mom_pct)}%</span> / 客单价 <span class="neg">${fmtFixed(kpi.peak_2017_11_aov_mom_pct)}%</span>`;
+
+      document.getElementById('kpi-top10-share').innerHTML = `${fmtFixed(kpi.top10_category_gmv_share_pct)}<span class="unit">%</span>`;
+      document.getElementById('kpi-top10-total').textContent = `R$ ${fmtWan(kpi.top10_category_gmv_brl)} 万`;
+
+      // Page 1 趋势量价拆解高亮条 & 底部注释
+      const decomp = p1.monthly_gmv_trend.nov_2017_decomposition;
+      document.getElementById('nov-decomp-banner').innerHTML =
+        `<span class="decomp-tag">2017-11 量价拆解</span>${decomp.conclusion}`;
+
+      const bfRec = p1.monthly_gmv_trend.records.find(r => r.month === '2017-11');
+      const decRec = p1.monthly_gmv_trend.records.find(r => r.month === '2017-12');
+      document.getElementById('trend-scope-note').textContent = p1.monthly_gmv_trend.scope_note;
+      document.getElementById('pill-bf').textContent = `2017-11 +${fmtFixed(bfRec.mom_pct)}%`;
+      document.getElementById('pill-dec').textContent = `2017-12 ${fmtFixed(decRec.mom_pct)}%`;
+
+      // Page 1 品类标签 & Top 3 客单价/件数差异副注
+      document.getElementById('cat-top10-tag').textContent = `Top 10 合计 ${fmtFixed(kpi.top10_category_gmv_share_pct)}%`;
+      const c1 = p1.top10_categories[0]; // 美妆
+      const c2 = p1.top10_categories[1]; // 手表
+      const c3 = p1.top10_categories[2]; // 家纺
+      document.getElementById('cat-insight-bar').innerHTML =
+        `<strong>Top 3 客单与件数分化：</strong>` +
+        `${c1.category_cn}客单价 <strong>R$${fmtFixed(c1.aov)}</strong> 居 GMV 第一（${fmtFixed(c1.share_pct)}%）；` +
+        `${c3.category_cn} <strong>${fmtInt(c3.orders)} 单 / ${fmtFixed(c3.items_per_order)} 件/单</strong>（客单 R$${fmtFixed(c3.aov)}）居单量第一；` +
+        `${c2.category_cn}客单价 <strong>R$${fmtFixed(c2.aov)}</strong> 居高客单首位（GMV 第二 ${fmtFixed(c2.share_pct)}%）。`;
+
+      // Page 1 JOIN 膨胀审计
+      const audit = p1.join_inflation_audit;
+      const ratioBase = (audit.two_table_payment_total / audit.three_table_payment_total) * 100;
+      const ratioExtra = 100 - ratioBase;
+      document.getElementById('audit-rate-tag').textContent = `虚增 +${fmtFixed(audit.payment_inflation_rate_pct)}%`;
+      document.getElementById('audit-val-two').textContent = `R$ ${fmtWan(audit.two_table_payment_total)} 万`;
+      document.getElementById('audit-val-three').textContent = `R$ ${fmtWan(audit.three_table_payment_total)} 万`;
+      document.getElementById('audit-diff-badge').textContent = `虚增 +${fmtWan(audit.payment_inflation_amount)}万 (+${fmtFixed(audit.payment_inflation_rate_pct)}%)`;
+      document.getElementById('audit-bar-two').style.width = `${ratioBase.toFixed(2)}%`;
+      document.getElementById('audit-bar-three-base').style.width = `${ratioBase.toFixed(2)}%`;
+      document.getElementById('audit-bar-three-extra').style.width = `${ratioExtra.toFixed(2)}%`;
+      document.getElementById('audit-root-cause').textContent = audit.root_cause;
+
+      // Page 2 样本覆盖率标注 + 帕累托结论横幅
+      const delayAudit = p2.delivery_delay_audit;
+      document.getElementById('sample-scope-line').innerHTML =
+        `样本：有评价且有送达日期的已送达订单 <strong>${fmtInt(delayAudit.evaluated_orders)}</strong> 单（覆盖率 <strong>${fmtFixed(delayAudit.review_coverage_rate_pct)}%</strong>，排除无评价/缺日期 ${fmtInt(delayAudit.excluded_orders_no_review_or_date)} 单）`;
+
+      document.getElementById('pareto-headline').innerHTML =
+        `帕累托结论：<span class="hl-red">${fmtFixed(kpi.delayed_orders_share_pct)}%</span> 超期订单制造了 <span class="hl-red">${fmtFixed(kpi.delayed_orders_1star_contribution_pct, 1)}%</span> 的一星评价订单，重度超期一星率（<strong>${fmtFixed(kpi.severe_delay_1star_order_rate_pct)}%</strong>）是准时订单（${fmtFixed(kpi.ontime_1star_order_rate_pct)}%）的 <span class="hl-red">${kpi.severe_vs_ontime_1star_multiplier} 倍</span>`;
+      document.getElementById('pareto-multiplier').textContent = `${kpi.severe_vs_ontime_1star_multiplier}× 差评放大`;
+
+      // Page 2 延迟档位底部数据条
+      document.getElementById('delay-strip').innerHTML = delayAudit.buckets.map((item, idx) => `
+        <div class="delay-cell ${idx >= 2 ? 'danger' : ''}">
+          <div class="delay-cell-name">${item.bucket}</div>
+          <div class="delay-cell-orders">${fmtInt(item.orders)} 单</div>
+          <div class="delay-cell-share">占比 ${fmtFixed(item.order_share_pct)}%</div>
+        </div>
+      `).join('');
+
+      // Page 2 复购诊断
+      const rep = p2.repurchase_metrics;
+      document.getElementById('repurchase-total-tag').textContent = `去重用户 ${fmtInt(rep.unique_customers)} 人`;
+      document.getElementById('rep-users-val').innerHTML = `${fmtInt(rep.repurchase_customers)}<span style="color: var(--accent-green);">(${fmtFixed(rep.repurchase_rate_pct)}%)</span>`;
+      document.getElementById('one-users-val').innerHTML = `${fmtInt(rep.one_time_customers)}<span style="color: var(--text-muted);">(${fmtFixed(100 - rep.repurchase_rate_pct)}%)</span>`;
+      document.getElementById('repurchase-pitfall').innerHTML =
+        `<strong>口径说明：</strong>全周期静态复购率（基于 <code>customer_unique_id</code> 去重，受数据集截止窗口限制；后续可扩展 30/60/90 天 Cohort 留存验证）。`;
+
+      // Page 2 底部 3 列可执行建议（严谨版）
+      const actCards = [
+        { idx: 'ACTION 01', shortTitle: '履约预警（超期 >3 天阈值）', cls: 'act-red', data: p2.insights_and_actions[0] },
+        { idx: 'ACTION 02', shortTitle: '量价拆解与品类分层运营', cls: 'act-cyan', data: p2.insights_and_actions[1] },
+        { idx: 'ACTION 03', shortTitle: '高频类目复购实验（待验证）', cls: 'act-green', data: p2.insights_and_actions[2] }
+      ];
+      document.getElementById('actions-grid').innerHTML = actCards.map(item => `
+        <div class="action-item ${item.cls}">
+          <div>
+            <div class="action-head">
+              <span class="action-title">${item.shortTitle}</span>
+              <span class="action-idx">${item.idx}</span>
+            </div>
+            <div class="action-finding">${item.data.finding}</div>
+          </div>
+          <div class="action-step"><b>落地策略：</b>${item.data.action}</div>
+        </div>
+      `).join('');
+    }
+
+    // 精简 SQL 展示：仅展示 Q8_delay_vs_reviews_left_join 最核心的 rv 压平与 LEFT JOIN 聚合（17 行，横向纵向零截断）
+    function renderSqlSnippet() {
+      const coreSqlLines = [
+        "-- 核心片段：压平一单多评 + LEFT JOIN 监控评价覆盖率（base 分档略）",
+        "rv AS (",
+        "  SELECT order_id, AVG(review_score) AS order_avg_score,",
+        "         MAX(CASE WHEN review_score = 1 THEN 1 ELSE 0 END) AS is_1star",
+        "  FROM reviews GROUP BY order_id",
+        "),",
+        "agg AS (",
+        "  SELECT b.delay_bucket,",
+        "         COUNT(*) AS delivered_orders, COUNT(rv.order_id) AS reviewed,",
+        "         ROUND(AVG(rv.order_avg_score), 2) AS avg_order_score,",
+        "         SUM(rv.is_1star) AS one_star_orders",
+        "  FROM base b LEFT JOIN rv ON rv.order_id = b.order_id",
+        "  GROUP BY b.delay_bucket",
+        ")",
+        "SELECT delay_bucket, avg_order_score,",
+        "       ROUND(reviewed / delivered_orders * 100, 2) AS coverage_pct,",
+        "       ROUND(one_star_orders / NULLIF(reviewed, 0) * 100, 2) AS rate_1star",
+        "FROM agg;"
+      ];
+
+      // 精简至 17 行，阅读体验极佳
+      const keywords = /\b(AS|SELECT|CASE|WHEN|THEN|ELSE|END|FROM|GROUP|BY|LEFT|JOIN|ON)\b/g;
+      const funcs = /\b(AVG|MAX|COUNT|ROUND|SUM|CONCAT|NULLIF)\b/g;
+
+      const highlightLine = (line) => {
+        const commentIdx = line.indexOf('--');
+        let codePart = commentIdx >= 0 ? line.slice(0, commentIdx) : line;
+        const cmtPart = commentIdx >= 0 ? line.slice(commentIdx) : '';
+
+        codePart = codePart.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        const strings = [];
+        codePart = codePart.replace(/'[^']*'/g, (m) => {
+          strings.push(m);
+          return `__STR_${strings.length - 1}__`;
+        });
+
+        codePart = codePart
+          .replace(keywords, '<span class="tok-kw">$1</span>')
+          .replace(funcs, '<span class="tok-fn">$1</span>')
+          .replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
+
+        codePart = codePart.replace(/__STR_(\d+)__/g, (_, idx) => `<span class="tok-str">${strings[idx]}</span>`);
+
+        const cmtHtml = cmtPart ? `<span class="tok-cmt">${cmtPart}</span>` : '';
+        return codePart + cmtHtml;
+      };
+
+      const container = document.getElementById('sql-code-container');
+      const linesHtml = coreSqlLines.map((line, i) =>
+        `<div class="sql-line"><span class="sql-ln">${String(i + 1).padStart(2, '0')}</span><span class="sql-code">${highlightLine(line)}</span></div>`
+      ).join('');
+
+      container.innerHTML = linesHtml + `<div class="sql-corner-note">完整 8 题源码见 GitHub 仓库</div>`;
+    }
+
+    function renderCharts() {
+      const { page_1_growth_and_structure: p1, page_2_retention_and_fulfillment: p2 } = PORTFOLIO_DATA;
+
+      // 1. Page 1 左侧：月度订单 GMV + 环比增速双轴图 (SVG 矢量无动画)
+      const records = p1.monthly_gmv_trend.records;
+      const months = records.map(r => r.month);
+      const gmvWan = records.map(r => Number((r.gmv / 10000).toFixed(2)));
+      const momPct = records.map(r => r.mom_pct);
+
+      const chartMonthly = echarts.init(document.getElementById('chart-monthly-gmv'), null, { renderer: 'svg' });
+      chartMonthly.setOption({
+        animation: false,
+        backgroundColor: 'transparent',
+        grid: { top: 34, left: 46, right: 44, bottom: 30 },
+        legend: {
+          top: 0,
+          left: 0,
+          itemWidth: 12,
+          itemHeight: 8,
+          textStyle: { color: '#94A3B8', fontSize: 9.8 },
+          data: ['月度订单 GMV (万 R$)', '环比增速 MoM (%)']
+        },
+        xAxis: {
+          type: 'category',
+          data: months,
+          axisLine: { lineStyle: { color: '#27323F' } },
+          axisTick: { show: false },
+          axisLabel: {
+            color: '#94A3B8',
+            fontSize: 8.8,
+            rotate: 35,
+            interval: 0,
+            fontFamily: 'JetBrains Mono, Consolas, monospace'
+          }
+        },
+        yAxis: [
+          {
+            type: 'value',
+            name: 'GMV (万 R$)',
+            nameTextStyle: { color: '#64748B', fontSize: 8.8, padding: [0, 0, 0, 12] },
+            min: 0,
+            max: 140,
+            interval: 20,
+            splitLine: { lineStyle: { color: '#1F2936', type: 'dashed' } },
+            axisLabel: { color: '#94A3B8', fontSize: 8.8 }
+          },
+          {
+            type: 'value',
+            name: 'MoM (%)',
+            nameTextStyle: { color: '#64748B', fontSize: 8.8, padding: [0, 10, 0, 0] },
+            min: -40,
+            max: 140,
+            interval: 30,
+            splitLine: { show: false },
+            axisLabel: { color: '#94A3B8', fontSize: 8.8, formatter: '{value}%' }
+          }
+        ],
+        series: [
+          {
+            name: '月度订单 GMV (万 R$)',
+            type: 'bar',
+            barMaxWidth: 15,
+            data: gmvWan.map((val, idx) => {
+              const m = months[idx];
+              if (m === '2017-11') {
+                return {
+                  value: val,
+                  itemStyle: {
+                    color: '#38BDF8',
+                    borderColor: '#BAE6FD',
+                    borderWidth: 1,
+                    borderRadius: [3, 3, 0, 0]
+                  }
+                };
+              }
+              if (m === '2017-12') {
+                return {
+                  value: val,
+                  itemStyle: {
+                    color: 'rgba(244, 63, 94, 0.55)',
+                    borderColor: '#F43F5E',
+                    borderWidth: 1,
+                    borderRadius: [3, 3, 0, 0]
+                  }
+                };
+              }
+              return {
+                value: val,
+                itemStyle: {
+                  color: idx >= 12 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(56, 189, 248, 0.34)',
+                  borderRadius: [3, 3, 0, 0]
+                }
+              };
+            }),
+            markPoint: {
+              symbol: 'roundRect',
+              symbolSize: [86, 22],
+              symbolOffset: [0, -16],
+              label: {
+                color: '#091017',
+                fontWeight: 800,
+                fontSize: 8.8,
+                fontFamily: 'JetBrains Mono, sans-serif'
+              },
+              data: [
+                {
+                  coord: ['2017-11', 115.34],
+                  value: '峰值 115.34万',
+                  itemStyle: { color: '#38BDF8' }
+                }
+              ]
+            }
+          },
+          {
+            name: '环比增速 MoM (%)',
+            type: 'line',
+            yAxisIndex: 1,
+            smooth: false,
+            symbol: 'circle',
+            symbolSize: 5.2,
+            lineStyle: { color: '#10B981', width: 2 },
+            itemStyle: { color: '#10B981', borderColor: '#0F141A', borderWidth: 1.2 },
+            data: momPct.map((v, idx) => {
+              if (months[idx] === '2017-11') {
+                return {
+                  value: v,
+                  symbolSize: 7.5,
+                  itemStyle: { color: '#10B981', borderColor: '#FFFFFF', borderWidth: 1.5 },
+                  label: {
+                    show: true,
+                    position: 'top',
+                    distance: 5,
+                    formatter: '+53.55%',
+                    color: '#34D399',
+                    fontSize: 9.2,
+                    fontWeight: 800,
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    borderColor: 'rgba(16, 185, 129, 0.5)',
+                    borderWidth: 1,
+                    borderRadius: 3,
+                    padding: [2, 4]
+                  }
+                };
+              }
+              if (months[idx] === '2017-12') {
+                return {
+                  value: v,
+                  symbolSize: 7.5,
+                  itemStyle: { color: '#F43F5E', borderColor: '#FFFFFF', borderWidth: 1.5 },
+                  label: {
+                    show: true,
+                    position: 'bottom',
+                    distance: 5,
+                    formatter: '-26.90%',
+                    color: '#FDA4AF',
+                    fontSize: 9.2,
+                    fontWeight: 800,
+                    backgroundColor: 'rgba(244, 63, 94, 0.18)',
+                    borderColor: 'rgba(244, 63, 94, 0.5)',
+                    borderWidth: 1,
+                    borderRadius: 3,
+                    padding: [2, 4]
+                  }
+                };
+              }
+              return { value: v };
+            }),
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              lineStyle: { color: '#475569', type: 'dashed', width: 1 },
+              label: { show: false },
+              data: [{ yAxis: 0 }]
+            }
+          }
+        ]
+      });
+
+      // 2. Page 1 右上：Top 10 品类横向条形图
+      const cats = [...p1.top10_categories].reverse();
+      const chartTop10 = echarts.init(document.getElementById('chart-top10-cat'), null, { renderer: 'svg' });
+      chartTop10.setOption({
+        animation: false,
+        backgroundColor: 'transparent',
+        grid: { top: 3, left: 146, right: 88, bottom: 4 },
+        xAxis: {
+          type: 'value',
+          max: 155,
+          show: false
+        },
+        yAxis: {
+          type: 'category',
+          data: cats.map(c => `${c.category_cn} ${c.category}`),
+          axisLine: { show: false },
+          axisTick: { show: false },
+          axisLabel: {
+            color: (val) => (val.startsWith('美妆个护') || val.startsWith('手表礼品') || val.startsWith('家纺日用')) ? '#F1F5F9' : '#94A3B8',
+            fontSize: 8.5,
+            fontWeight: (val) => (val.startsWith('美妆个护') || val.startsWith('手表礼品') || val.startsWith('家纺日用')) ? 700 : 400
+          }
+        },
+        series: [
+          {
+            type: 'bar',
+            barWidth: 10,
+            showBackground: true,
+            backgroundStyle: { color: '#0F141A', borderRadius: 3 },
+            data: cats.map(c => {
+              const isTop3 = c.rank <= 3;
+              return {
+                value: Number((c.gmv / 10000).toFixed(2)),
+                itemStyle: {
+                  color: isTop3 ? '#38BDF8' : '#2C4A63',
+                  borderRadius: [0, 3, 3, 0]
+                },
+                label: {
+                  show: true,
+                  position: 'right',
+                  distance: 5,
+                  formatter: `${(c.gmv / 10000).toFixed(2)}万 (${c.share_pct.toFixed(2)}%)`,
+                  color: isTop3 ? '#38BDF8' : '#94A3B8',
+                  fontSize: 8.3,
+                  fontWeight: isTop3 ? 700 : 500,
+                  fontFamily: 'JetBrains Mono, Consolas, monospace'
+                }
+              };
+            })
+          }
+        ]
+      });
+
+      // 3. Page 2 左侧：履约超期分档 vs 订单等权平均分(柱) + 一星评价订单率(红线)
+      const delayData = p2.delivery_delay_audit.buckets;
+      const chartDelay = echarts.init(document.getElementById('chart-delay-review'), null, { renderer: 'svg' });
+      chartDelay.setOption({
+        animation: false,
+        backgroundColor: 'transparent',
+        grid: { top: 34, left: 46, right: 48, bottom: 24 },
+        legend: {
+          top: 0,
+          left: 0,
+          itemWidth: 12,
+          itemHeight: 8,
+          textStyle: { color: '#94A3B8', fontSize: 9.8 },
+          data: ['订单等权平均分', '一星评价订单率（%）']
+        },
+        xAxis: {
+          type: 'category',
+          data: delayData.map(d => d.bucket),
+          axisLine: { lineStyle: { color: '#27323F' } },
+          axisTick: { show: false },
+          axisLabel: { color: '#E2E8F0', fontSize: 9.2, fontWeight: 600 }
+        },
+        yAxis: [
+          {
+            type: 'value',
+            name: '订单等权平均分',
+            nameTextStyle: { color: '#64748B', fontSize: 8.6, padding: [0, 0, 0, 14] },
+            min: 0,
+            max: 5,
+            interval: 1,
+            splitLine: { lineStyle: { color: '#1F2936', type: 'dashed' } },
+            axisLabel: { color: '#94A3B8', fontSize: 8.8, formatter: '{value}分' }
+          },
+          {
+            type: 'value',
+            name: '一星评价订单率（%）',
+            nameTextStyle: { color: '#F43F5E', fontSize: 8.6, padding: [0, 16, 0, 0] },
+            min: 0,
+            max: 80,
+            interval: 20,
+            splitLine: { show: false },
+            axisLabel: { color: '#FB7185', fontSize: 8.8, formatter: '{value}%' }
+          }
+        ],
+        series: [
+          {
+            name: '订单等权平均分',
+            type: 'bar',
+            barWidth: 34,
+            data: delayData.map((d, idx) => {
+              const colors = ['#10B981', '#38BDF8', '#F59E0B', '#F43F5E'];
+              return {
+                value: d.avg_order_score,
+                itemStyle: {
+                  color: colors[idx],
+                  opacity: idx === 3 ? 0.48 : 0.78,
+                  borderColor: colors[idx],
+                  borderWidth: 1,
+                  borderRadius: [4, 4, 0, 0]
+                },
+                label: {
+                  show: true,
+                  position: 'insideTop',
+                  distance: 5,
+                  formatter: `${d.avg_order_score.toFixed(2)}分`,
+                  color: '#FFFFFF',
+                  fontSize: 9.8,
+                  fontWeight: 800,
+                  fontFamily: 'JetBrains Mono, monospace'
+                }
+              };
+            })
+          },
+          {
+            name: '一星评价订单率（%）',
+            type: 'line',
+            yAxisIndex: 1,
+            symbol: 'circle',
+            symbolSize: 8,
+            lineStyle: { color: '#F43F5E', width: 2.6 },
+            itemStyle: { color: '#F43F5E', borderColor: '#FFFFFF', borderWidth: 1.5 },
+            label: {
+              show: true,
+              position: 'top',
+              distance: 6,
+              formatter: (p) => `${Number(p.value).toFixed(2)}%`,
+              color: '#FFE4E6',
+              fontSize: 9.8,
+              fontWeight: 800,
+              fontFamily: 'JetBrains Mono, monospace',
+              backgroundColor: 'rgba(244, 63, 94, 0.24)',
+              borderColor: 'rgba(244, 63, 94, 0.55)',
+              borderWidth: 1,
+              borderRadius: 3,
+              padding: [2, 5]
+            },
+            data: delayData.map(d => d.one_star_order_rate_pct),
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              lineStyle: { color: '#F59E0B', type: 'dashed', width: 1.2 },
+              label: {
+                show: true,
+                position: 'insideEndTop',
+                formatter: '3天断崖预警线',
+                color: '#FBBF24',
+                fontSize: 8.4,
+                fontWeight: 700
+              },
+              data: [{ xAxis: 1 }]
+            }
+          }
+        ]
+      });
+
+      // 4. Page 2 右上：用户复购环形图
+      const rep = p2.repurchase_metrics;
+      const chartRep = echarts.init(document.getElementById('chart-repurchase'), null, { renderer: 'svg' });
+      chartRep.setOption({
+        animation: false,
+        backgroundColor: 'transparent',
+        title: {
+          text: `${rep.repurchase_rate_pct.toFixed(2)}%`,
+          subtext: '静态复购率',
+          left: 'center',
+          top: '33%',
+          itemGap: 2,
+          textStyle: {
+            color: '#10B981',
+            fontSize: 14.5,
+            fontWeight: 800,
+            fontFamily: 'JetBrains Mono, sans-serif'
+          },
+          subtextStyle: {
+            color: '#94A3B8',
+            fontSize: 8.2
+          }
+        },
+        series: [
+          {
+            type: 'pie',
+            radius: ['66%', '88%'],
+            center: ['50%', '50%'],
+            startAngle: 90,
+            label: { show: false },
+            labelLine: { show: false },
+            data: [
+              {
+                name: '复购用户',
+                value: rep.repurchase_customers,
+                itemStyle: { color: '#10B981', borderColor: '#171E26', borderWidth: 1.5 }
+              },
+              {
+                name: '首单用户',
+                value: rep.one_time_customers,
+                itemStyle: { color: '#273545', borderColor: '#171E26', borderWidth: 1.5 }
+              }
+            ]
+          }
+        ]
+      });
+    }
+
+    // 初始化页面
+    hydrateStaticText();
+    renderSqlSnippet();
+    renderCharts();
+  </script>
+</body>
+</html>
